@@ -11,7 +11,7 @@
   #app{display:flex;height:100%}
   #view{flex:1;position:relative;min-width:0}
   canvas{display:block;touch-action:none}
-  #panel{width:280px;flex:none;background:var(--panel);padding:16px;overflow-y:auto;border-left:1px solid #322c48}
+  #panel{width:290px;flex:none;background:var(--panel);padding:16px;overflow-y:auto;border-left:1px solid #322c48}
   h1{font-size:15px;margin:0 0 2px}
   .sub{font-size:11px;color:var(--mut);margin-bottom:12px}
   label{font-size:11px;color:var(--mut);display:block;margin:10px 0 4px}
@@ -19,45 +19,47 @@
   .row{display:flex;gap:8px}
   .row button{flex:1;cursor:pointer}
   button.active{background:var(--acc);border-color:var(--acc);color:#fff}
-  input[type=range]{width:100%;height:26px}
-  .beatname{font-size:14px;font-weight:700;margin:6px 0 2px}
+  input[type=range]{width:100%;height:28px}
+  .beatname{font-size:14px;font-weight:700;margin:6px 0 2px;min-height:20px}
   .legend{margin-top:12px;font-size:11px;line-height:1.7;color:var(--mut)}
   .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
   .hint{font-size:10px;color:#6f688c;margin-top:12px;line-height:1.5}
   #ovl{position:absolute;left:12px;top:12px;font-size:11px;color:var(--mut);background:#0009;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:60%}
   #err{position:absolute;left:12px;bottom:12px;right:12px;font-size:12px;color:#ff9a9a;background:#300;padding:8px 10px;border-radius:8px;display:none;white-space:pre-wrap}
-  #collapse{position:absolute;top:10px;right:10px;width:auto;padding:7px 11px;background:#211d33cc;border:1px solid #3a3452;border-radius:8px;cursor:pointer;font-size:13px;z-index:5}
+  /* 패널 토글: body 레벨 fixed, 항상 최상위 → 모바일에서도 재열림 보장 */
+  #collapse{position:fixed;top:10px;right:12px;width:auto;min-width:96px;padding:9px 12px;
+    background:#2a2540ee;border:1px solid #4a4470;border-radius:10px;color:var(--ink);
+    font-size:13px;z-index:1000;cursor:pointer;-webkit-tap-highlight-color:transparent}
   #app.collapsed #panel{display:none}
   @media (max-width:760px){
     #app{flex-direction:column}
     #view{flex:1;height:auto}
-    #panel{width:100%;flex:none;max-height:44vh;border-left:none;border-top:1px solid #322c48;padding:12px 14px}
-    #app.collapsed #panel{display:none}
+    #panel{width:100%;flex:none;max-height:46vh;border-left:none;border-top:1px solid #322c48;padding:12px 14px 20px}
     #app.collapsed #view{flex:1}
-    .legend{margin-top:8px}
     .hint{display:none}
-    select,button{padding:11px}
+    select,button{padding:12px}
+    #collapse{top:8px;right:8px;padding:11px 14px}
   }
 </style>
 </head>
 <body>
+<button id="collapse">패널 닫기</button>
 <div id="app">
   <div id="view">
     <div id="ovl">1손가락: 회전 · 2손가락: 핀치 줌·이동<br>(마우스) 드래그 회전 · 휠 줌 · 우클릭 이동</div>
-    <button id="collapse">⤢ 패널</button>
     <div id="err"></div>
   </div>
   <div id="panel">
     <h1>비스트씽 무대배치</h1>
-    <div class="sub">씬별 플랫·배우 블로킹 · 그리드 A1:J9 (0.8m)</div>
+    <div class="sub">Blender 블로킹 반영 · 그리드 A1:J9 (0.8m)</div>
     <label>비트 선택</label>
     <select id="beatSel"></select>
     <div class="beatname" id="bname"></div>
     <label>타임라인 (스크럽)</label>
-    <input id="scrub" type="range" min="1" max="440" value="1" step="1"/>
+    <input id="scrub" type="range" min="1" max="540" value="1" step="1"/>
     <div class="row" style="margin-top:8px">
       <button id="prev">◀ 이전</button>
-      <button id="play">▶ 재생</button>
+      <button id="play">▶ 다음까지</button>
       <button id="next">다음 ▶</button>
     </div>
     <label>시점</label>
@@ -72,7 +74,7 @@
       <button id="tflip">각도반전</button>
     </div>
     <div class="legend" id="legend"></div>
-    <div class="hint">Blender의 Rack_01~07 / Mannequin_1~4 · 그리드 A1:J9와 동일 좌표계.</div>
+    <div class="hint">Blender의 Rack_01~07 / Mannequin_1~4 / 큐브 A~D 키프레임과 동일 좌표.</div>
   </div>
 </div>
 
@@ -93,23 +95,9 @@ try{
 if(typeof THREE==='undefined') throw new Error('three.js 로드 실패');
 
 const ACT=[{name:"고자미",col:0xff5470},{name:"도라희",col:0x4aa3ff},{name:"마주왕",col:0x44d07b},{name:"황금동",col:0xb07cff}];
-const BEATS=[
- {f:1,n:"B0 프리셋",r:[[-2.4,3.3,0],[-1.6,3.3,0],[-0.8,3.3,0],[0,3.3,0],[0.8,3.3,0],[2.16,1.7,-15],[2.94,1.49,-15]],a:[null,null,null,null]},
- {f:30,n:"B1 오프닝·타이틀 (스크린월)",r:[[-2.8,3.3,0],[-2,3.3,0],[-1.2,3.3,0],[-0.4,3.3,0],[0.4,3.3,0],[1.2,3.3,0],[2,3.3,0]],a:[null,null,null,null]},
- {f:60,n:"B2 #1 콘서트(상상) · 4~5번 열림",r:[[-2.6,3.3,10],[-1.9,3.2,6],[-1.2,3.15,3],[1.2,3.15,-3],[1.9,3.2,-6],[2.6,3.3,-10],[3.3,3.4,-14]],a:[[0,2.3],null,null,null]},
- {f:90,n:"B3 #1 현실 아파트",r:[[-1.4,2.8,0],[-0.6,2.8,0],[0.2,2.8,0],[-2,2,90],[-2,1.2,90],[2.2,2.4,-90],[2.9,2.4,-90]],a:[[-0.3,0.6],[0.9,0.8],null,null]},
- {f:120,n:"B4 #2 아파트 낮 · 황금동",r:[[-1.4,2.8,0],[-0.6,2.8,0],[0.2,2.8,0],[-2,2,90],[-2,1.2,90],[2.2,2.4,-90],[2.9,2.4,-90]],a:[[-0.6,0.7],[1,0.9],null,[0.4,1.4]]},
- {f:150,n:"B5 #3 지하실 작업실",r:[[0.8,2.6,0],[1.6,2.6,0],[2.6,1.8,90],[-1,3.9,0],[-0.2,3.9,0],[-2.4,3.6,20],[3.4,2,-90]],a:[[0,3.2],[2.4,1],[1.4,0.6],null]},
- {f:180,n:"B6 #4 연습실",r:[[-1.4,2.8,0],[-0.6,2.8,0],[0.2,2.8,0],[-2,2,90],[2,2,-90],[-4.6,3,90],[4.6,3,90]],a:[[-0.4,0.6],[1,1],[-1.8,-0.3],null]},
- {f:210,n:"B7 #5 Chakra (TD 웨이브)",r:[[-3,2.4,40],[-2.2,2.9,25],[-1.3,3.2,12],[-0.4,3.3,4],[0.5,3.3,-4],[1.4,3.2,-12],[2.3,2.9,-25]],a:[[0,0.5],[1.2,0.9],[-1.8,-0.3],null]},
- {f:240,n:"B8 #6 아파트 밤 (유튜브)",r:[[-1.4,2.8,0],[-0.6,2.8,0],[0.2,2.8,0],[-2,2,90],[-2,1.2,90],[2.2,2.4,-90],[2.9,2.4,-90]],a:[[-0.5,0.7],null,[-1.8,-0.3],null]},
- {f:270,n:"B9 #6 풀스크린 · No.6",r:[[-2.8,3.3,0],[-2,3.3,0],[-1.2,3.3,0],[-0.4,3.3,0],[0.4,3.3,0],[1.2,3.3,0],[2,3.3,0]],a:[null,null,[-1.8,-0.3],[0,1]]},
- {f:300,n:"B10 #7 소극장 미니콘서트",r:[[-2.4,3.3,0],[-1.6,3.3,0],[-0.8,3.3,0],[0,3.3,0],[0.8,3.3,0],[2.16,1.7,-15],[2.94,1.49,-15]],a:[[0,-0.3],[1.2,0.6],[-1.8,-0.3],null]},
- {f:330,n:"B11 #8 아파트 밤 · SNS",r:[[-1.4,2.8,0],[-0.6,2.8,0],[0.2,2.8,0],[-2,2,90],[-2,1.2,90],[2.2,2.4,-90],[2.9,2.4,-90]],a:[[-0.3,0.6],[0.9,0.9],[-1.8,-0.3],null]},
- {f:360,n:"B12 #9 빈무대 콘서트장",r:[[-2.8,2.8,30],[-2,3.2,18],[-1.1,3.4,9],[-0.3,3.5,3],[0.6,3.5,-4],[1.5,3.3,-13],[2.4,3,-24]],a:[[0,0.5],[1.2,1],[-1.8,-0.3],null]},
- {f:390,n:"B13 #10 진짜 콘서트",r:[[-3.1,2.5,38],[-2.3,3.1,24],[-1.4,3.5,13],[-0.5,3.6,4],[0.5,3.6,-4],[1.4,3.5,-13],[2.3,3.1,-24]],a:[[0,-0.3],[0,-2.5],[-1.8,-0.3],[2.2,0.8]]},
- {f:420,n:"B14 에필로그 · 커튼콜",r:[[-2.8,2.8,30],[-2,3.2,18],[-1.1,3.4,9],[-0.3,3.5,3],[0.6,3.5,-4],[1.5,3.3,-13],[2.4,3,-24]],a:[[-0.9,0.2],[-0.3,0.2],[0.3,0.2],[0.9,0.2]]},
-];
+// Blender 추출 데이터: r=[x,y,deg]*7, a=[x,y,z]*4 (z<-0.2 = 착석)
+const BEATS=[{"f":1,"n":"라희 등장(C9 문/PracticeDoor_2)","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.0,3.3,0.0],[0.8,3.3,0.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-1.4,3.7,0.0],[4.3,-1.32,0.0],[-0.8,3.7,0.0],[-0.2,3.7,0.0]]},{"f":45,"n":"라희 B6:A7 연기","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.0,3.3,0.0],[0.8,3.3,0.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-1.4,3.7,0.0],[1.2,-2.75,0.0],[-0.8,3.7,0.0],[-0.2,3.7,0.0]]},{"f":85,"n":"라희 업 퇴장·플랫 뒤 대기","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.0,3.3,0.0],[0.8,3.3,0.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-1.4,3.7,0.0],[0.4,3.7,0.0],[-0.8,3.7,0.0],[-0.2,3.7,0.0]]},{"f":115,"n":"자미 대기(플랫 이동 전)","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.0,3.3,0.0],[0.8,3.3,0.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[0.0,4.0,0.0],[-1.5,3.95,0.0],[0.17,3.65,0.0],[0.99,3.64,0.0]]},{"f":150,"n":"플랫4·5→6·7 각도 붙임","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[0.0,4.0,0.0],[-1.5,3.95,0.0],[0.6,2.55,0.0],[1.38,2.35,0.0]]},{"f":180,"n":"자미 센터라인→C5","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[0.0,-1.55,0.0],[-1.5,3.95,0.0],[0.59,2.58,0.0],[1.38,2.35,0.0]]},{"f":210,"n":"라희 등장·듀엣 No.2","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[0.0,-1.55,0.0],[-0.8,-1.55,0.0],[0.56,2.66,0.0],[1.38,2.35,0.0]]},{"f":260,"n":"초인종→자미·라희 1번쪽 퇴장","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-1.8,3.9,0.0],[-1.0,3.9,0.0],[0.42,2.86,0.0],[1.38,2.35,0.0]]},{"f":290,"n":"라희G3·금동G4 등장","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-1.8,3.9,0.0],[-1.6,1.65,0.0],[0.27,3.02,0.0],[-0.8,1.65,0.0]]},{"f":320,"n":"C열 이동","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-1.8,3.9,0.0],[-1.6,-1.55,0.0],[0.06,3.18,0.0],[-0.8,-1.55,0.0]]},{"f":360,"n":"자미 등장→C4·C5·C6","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[0.0,-1.55,0.0],[-0.8,-1.55,0.0],[-0.35,3.39,0.0],[0.8,-1.55,0.0]]},{"f":390,"n":"자미C2·금동F6·라희F7","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-2.4,-1.55,0.0],[1.6,0.85,0.0],[-0.77,3.52,0.0],[0.8,0.85,0.0]]},{"f":420,"n":"금동 퇴장","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[-2.4,-1.55,0.0],[1.97,2.13,0.0],[-1.28,3.62,0.0],[1.6,2.6,0.0]]},{"f":450,"n":"자미F8·라희 퇴장","r":[[-2.4,3.3,0.0],[-1.6,3.3,0.0],[-0.8,3.3,0.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[1.16,0.23,0.0],[1.4,3.05,0.0],[-1.91,3.69,0.0],[-0.09,3.49,0.0]]},{"f":500,"n":"플랫1~3 대칭배치","r":[[-2.94,1.49,15.0],[-2.16,1.7,15.0],[-1.38,1.91,15.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[2.4,0.85,0.0],[-1.38,2.4,0.0],[-2.94,2.0,0.0],[-2.16,2.2,0.0]]},{"f":512,"n":"주왕 피아노 착석","r":[[-2.94,1.49,15.0],[-2.16,1.7,15.0],[-1.38,1.91,15.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[2.4,0.85,0.0],[-1.38,2.4,0.0],[-2.9,-1.75,-0.49],[-2.16,2.2,0.0]]},{"f":540,"n":"3씬:자미 퇴장·라희 등장","r":[[-2.94,1.49,15.0],[-2.16,1.7,15.0],[-1.38,1.91,15.0],[0.6,2.12,-15.0],[1.38,1.91,-15.0],[2.16,1.7,-15.0],[2.94,1.49,-15.0]],"a":[[2.16,2.3,0.0],[0.0,-1.55,0.0],[-2.9,-1.75,-0.49],[-2.16,2.2,0.0]]}];
+const CUBES={"A":[-3.2,-0.75],"B":[-3.2,0.05],"C":[3.2,-0.75],"D":[3.2,0.05]};
 const FMIN=BEATS[0].f, FMAX=BEATS[BEATS.length-1].f;
 
 const view=document.getElementById('view');
@@ -118,13 +106,13 @@ const cam=new THREE.PerspectiveCamera(45,1,0.1,300);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 view.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff,0.8));
-const dl=new THREE.DirectionalLight(0xffffff,0.7); dl.position.set(5,12,6); scene.add(dl);
+scene.add(new THREE.AmbientLight(0xffffff,0.85));
+const dl=new THREE.DirectionalLight(0xffffff,0.6); dl.position.set(5,12,6); scene.add(dl);
 
 let FLIP=1;
 function P(bx,by,bz){return new THREE.Vector3(bx,bz||0,-by);}
 
-const cCtl={target:new THREE.Vector3(0,0.6,-1.0),theta:0.5,phi:0.95,radius:14};
+const cCtl={target:new THREE.Vector3(0,0.5,-0.8),theta:0.5,phi:0.95,radius:15};
 function camUpdate(){const t=cCtl.target,ph=cCtl.phi,th=cCtl.theta,r=cCtl.radius;
   cam.position.set(t.x+r*Math.sin(ph)*Math.sin(th),t.y+r*Math.cos(ph),t.z+r*Math.sin(ph)*Math.cos(th));cam.lookAt(t);}
 function panBy(dx,dy){const s=cCtl.radius*0.0016;
@@ -132,8 +120,7 @@ function panBy(dx,dy){const s=cCtl.radius*0.0016;
   const right=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,1,0)).normalize();
   cCtl.target.addScaledVector(right,dx*s);cCtl.target.addScaledVector(dir,dy*s);}
 (function(){
-  const el=renderer.domElement; const ptrs=new Map();
-  let mode=null,lx=0,ly=0,ldist=0,lmx=0,lmy=0;
+  const el=renderer.domElement; const ptrs=new Map(); let mode=null,lx=0,ly=0,ldist=0,lmx=0,lmy=0;
   el.addEventListener('contextmenu',e=>e.preventDefault());
   el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size===1){mode=(e.button===2||e.shiftKey)?'pan':'orbit';lx=e.clientX;ly=e.clientY;}
@@ -141,73 +128,69 @@ function panBy(dx,dy){const s=cCtl.radius*0.0016;
   el.addEventListener('pointermove',e=>{
     if(!ptrs.has(e.pointerId))return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(mode==='multi'&&ptrs.size>=2){const p=[...ptrs.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);const mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;
-      if(ldist>0)cCtl.radius=Math.max(2.5,Math.min(80,cCtl.radius*(ldist/(d||1))));
+      if(ldist>0)cCtl.radius=Math.max(2.5,Math.min(90,cCtl.radius*(ldist/(d||1))));
       panBy(-(mx-lmx),(my-lmy));ldist=d;lmx=mx;lmy=my;camUpdate();return;}
     const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
     if(mode==='orbit'){cCtl.theta-=dx*0.006;cCtl.phi=Math.max(0.05,Math.min(1.55,cCtl.phi-dy*0.006));camUpdate();}
     else if(mode==='pan'){panBy(-dx,dy);camUpdate();}});
-  function up(e){ptrs.delete(e.pointerId);
-    if(ptrs.size===1){const v=[...ptrs.values()][0];mode='orbit';lx=v.x;ly=v.y;}
-    else if(ptrs.size===0){mode=null;}}
+  function up(e){ptrs.delete(e.pointerId); if(ptrs.size===1){const v=[...ptrs.values()][0];mode='orbit';lx=v.x;ly=v.y;} else if(ptrs.size===0){mode=null;}}
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
-  el.addEventListener('wheel',e=>{e.preventDefault();cCtl.radius=Math.max(2.5,Math.min(80,cCtl.radius*(1+Math.sign(e.deltaY)*0.08)));camUpdate();},{passive:false});
+  el.addEventListener('wheel',e=>{e.preventDefault();cCtl.radius=Math.max(2.5,Math.min(90,cCtl.radius*(1+Math.sign(e.deltaY)*0.08)));camUpdate();},{passive:false});
 })();
 
+// floor / grid A1:J9 / wall / audience
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(7.71,8.2),new THREE.MeshStandardMaterial({color:0x272235,roughness:1}));
 floor.rotation.x=-Math.PI/2; floor.position.z=-0.9; scene.add(floor);
-
 const gridGroup=new THREE.Group(); scene.add(gridGroup);
-const VX=[],HY=[];
-for(let i=0;i<10;i++)VX.push(-3.6+0.8*i);
-for(let i=0;i<10;i++)HY.push(-2.7+0.8*i);
-{ const pts=[];
-  VX.forEach(x=>{pts.push(P(x,-2.7,0.02),P(x,4.5,0.02));});
-  HY.forEach(y=>{pts.push(P(-3.6,y,0.02),P(3.6,y,0.02));});
-  const g=new THREE.BufferGeometry().setFromPoints(pts);
-  gridGroup.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x4d4770})));
-}
+const VX=[],HY=[]; for(let i=0;i<10;i++)VX.push(-3.6+0.8*i); for(let i=0;i<10;i++)HY.push(-2.7+0.8*i);
+{ const pts=[]; VX.forEach(x=>{pts.push(P(x,-2.7,0.02),P(x,4.5,0.02));}); HY.forEach(y=>{pts.push(P(-3.6,y,0.02),P(3.6,y,0.02));});
+  gridGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x4d4770}))); }
 function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
-function makeTag(txt,color,bg){
-  const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');
+function tag(txt,color,bg,w,h){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');
   if(bg!==false){x.fillStyle='rgba(20,18,30,0.82)';roundRect(x,20,12,88,40,9);x.fill();}
   x.fillStyle=color||'#fff';x.font='bold 30px Malgun Gothic, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,64,33);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));return s;
-}
-const COLX=[],ROWY=[];
-for(let c=0;c<9;c++)COLX.push(-3.2+0.8*c);
-for(let r=0;r<10;r++)ROWY.push(-3.15+0.8*r);
-COLX.forEach((x,i)=>{const s=makeTag(String(i+1),'#9a92c0',false);s.scale.set(0.5,0.25,1);s.position.copy(P(x,-3.55,0.03));gridGroup.add(s);});
-"ABCDEFGHIJ".split("").forEach((L,i)=>{const s=makeTag(L,'#9a92c0',false);s.scale.set(0.5,0.25,1);s.position.copy(P(-3.95,ROWY[i],0.03));gridGroup.add(s);});
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(w||0.5,h||0.25,1);return s;}
+const COLX=[],ROWY=[]; for(let c=0;c<9;c++)COLX.push(-3.2+0.8*c); for(let r=0;r<10;r++)ROWY.push(-3.15+0.8*r);
+COLX.forEach((x,i)=>{const s=tag(String(i+1),'#9a92c0',false);s.position.copy(P(x,-3.55,0.03));gridGroup.add(s);});
+"ABCDEFGHIJ".split("").forEach((L,i)=>{const s=tag(L,'#9a92c0',false);s.position.copy(P(-3.95,ROWY[i],0.03));gridGroup.add(s);});
+const wall=new THREE.Mesh(new THREE.BoxGeometry(7.71,2.2,0.1),new THREE.MeshStandardMaterial({color:0x181527})); wall.position.copy(P(0,4.72,1.1)); scene.add(wall);
+const aud=new THREE.Mesh(new THREE.PlaneGeometry(7.71,1.6),new THREE.MeshBasicMaterial({color:0x1c1930})); aud.rotation.x=-Math.PI/2; aud.position.copy(P(0,-3.9,0)); scene.add(aud);
+{const s=tag('◄ 객석','#6f688c',false,1.1,0.28);s.position.copy(P(0,-3.95,0.05));scene.add(s);}
 
-const wall=new THREE.Mesh(new THREE.BoxGeometry(7.71,2.2,0.1),new THREE.MeshStandardMaterial({color:0x181527}));
-wall.position.copy(P(0,4.72,1.1)); scene.add(wall);
-const aud=new THREE.Mesh(new THREE.PlaneGeometry(7.71,1.6),new THREE.MeshBasicMaterial({color:0x1c1930}));
-aud.rotation.x=-Math.PI/2; aud.position.copy(P(0,-3.9,0)); scene.add(aud);
-{const s=makeTag('◄ 객석','#6f688c',false);s.scale.set(1.1,0.28,1);s.position.copy(P(0,-3.95,0.05));scene.add(s);}
-
-function makeLabel(txt,color){
-  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
+function label(txt,color){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
   x.fillStyle='rgba(20,18,30,0.82)';roundRect(x,4,10,248,44,10);x.fill();
   x.fillStyle=color||'#fff';x.font='bold 30px Malgun Gothic, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,128,34);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(1.05,0.26,1);return s;
-}
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(1.05,0.26,1);return s;}
 function prop(bx,by,w,d,h,col){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col}));m.position.copy(P(bx,by,h/2));scene.add(m);return m;}
-prop(-1.8,-0.3,0.9,0.4,0.7,0x5a4b2e); prop(0,-0.5,0.06,0.06,1.4,0x888888);
+prop(-2.9,-2.0,1.0,0.5,0.7,0x5a4b2e);   // 전자피아노(DL 고정)
+prop(0,-0.5,0.06,0.06,1.4,0x888888);    // 스탠드마이크(DC 고정)
 
+// 큐브 A~D (정적)
+Object.entries(CUBES).forEach(([lab,p])=>{
+  const g=new THREE.BoxGeometry(0.4,0.4,0.4);
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x6b6450}));
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x9a8f6a})));
+  m.position.copy(P(p[0],p[1],0.2)); scene.add(m);
+  const s=tag(lab,'#e8dfa8',false,0.32,0.16); s.position.copy(P(p[0],p[1],0.62)); scene.add(s);
+});
+
+// flats
 const flats=[],flatLabels=[];
 for(let i=0;i<7;i++){
   const g=new THREE.BoxGeometry(0.8,2.1,0.4);
   const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xece7f5,roughness:0.85}));
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x8b7cf0})));
   m.position.y=1.05; const grp=new THREE.Group(); grp.add(m); scene.add(grp); flats.push(grp);
-  const lab=makeLabel(String(i+1),'#cfc6ff'); lab.position.y=2.5; grp.add(lab); flatLabels.push(lab);
+  const lab=label(String(i+1),'#cfc6ff'); lab.position.y=2.5; grp.add(lab); flatLabels.push(lab);
 }
-const actors=[],actorLabels=[];
+// actors (cylinder; seated => shorter/lower)
+const actors=[],actorMesh=[],actorLabels=[];
 for(let i=0;i<4;i++){
+  const grp=new THREE.Group();
   const m=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,1.6,20),new THREE.MeshStandardMaterial({color:ACT[i].col}));
-  m.position.y=0.8; const grp=new THREE.Group(); grp.add(m); scene.add(grp); actors.push(grp);
+  m.position.y=0.8; grp.add(m); scene.add(grp); actors.push(grp); actorMesh.push(m);
   const c='#'+ACT[i].col.toString(16).padStart(6,'0');
-  const lab=makeLabel(ACT[i].name,c); lab.position.y=2.0; grp.add(lab); actorLabels.push(lab);
+  const lab=label(ACT[i].name,c); lab.position.y=2.0; grp.add(lab); actorLabels.push(lab);
 }
 
 function seg(f){let b0=BEATS[0],b1=BEATS[0];for(let i=0;i<BEATS.length;i++){if(BEATS[i].f<=f){b0=BEATS[i];b1=BEATS[Math.min(i+1,BEATS.length-1)];}}const span=(b1.f-b0.f)||1;return[b0,b1,Math.max(0,Math.min(1,(f-b0.f)/span))];}
@@ -215,12 +198,13 @@ const lp=(a,b,t)=>a+(b-a)*t;
 function lpA(a,b,t){let d=((b-a+540)%360)-180;return a+d*t;}
 function apply(f){const[b0,b1,t]=seg(f);
   for(let i=0;i<7;i++){const r0=b0.r[i],r1=b1.r[i];flats[i].position.copy(P(lp(r0[0],r1[0],t),lp(r0[1],r1[1],t),0));flats[i].rotation.y=FLIP*lpA(r0[2],r1[2],t)*Math.PI/180;}
-  for(let i=0;i<4;i++){const p0=b0.a[i],p1=b1.a[i];let px,py,vis=true;
-    if(p0&&p1){px=lp(p0[0],p1[0],t);py=lp(p0[1],p1[1],t);}
-    else if(p0&&!p1){px=p0[0];py=p0[1];vis=t<0.5;}
-    else if(!p0&&p1){px=p1[0];py=p1[1];vis=t>=0.5;}
-    else vis=false;
-    actors[i].visible=vis; if(vis)actors[i].position.copy(P(px,py,0));}}
+  for(let i=0;i<4;i++){const p0=b0.a[i],p1=b1.a[i];
+    const x=lp(p0[0],p1[0],t),y=lp(p0[1],p1[1],t),z=lp(p0[2]||0,p1[2]||0,t);
+    actors[i].position.copy(P(x,y,0));
+    const seated=z<-0.2;
+    actorMesh[i].scale.y=seated?0.62:1; actorMesh[i].position.y=seated?0.5:0.8;
+    actorLabels[i].position.y=seated?1.35:2.0;
+  }}
 
 const beatSel=document.getElementById('beatSel');
 BEATS.forEach(b=>{const o=document.createElement('option');o.value=b.f;o.textContent=b.n;beatSel.appendChild(o);});
@@ -228,16 +212,27 @@ const scrub=document.getElementById('scrub');scrub.min=FMIN;scrub.max=FMAX;scrub
 const bname=document.getElementById('bname');
 function nearName(f){let b=BEATS[0];for(const x of BEATS)if(x.f<=f)b=x;return b.n;}
 function refresh(f){f=+f;apply(f);bname.textContent=nearName(f);scrub.value=f;const ex=BEATS.find(b=>b.f===f);if(ex)beatSel.value=f;}
-beatSel.onchange=e=>refresh(e.target.value);
-scrub.oninput=e=>refresh(e.target.value);
-document.getElementById('prev').onclick=()=>{const f=+scrub.value;let p=BEATS[0].f;for(const b of BEATS)if(b.f<f)p=b.f;refresh(p);};
-document.getElementById('next').onclick=()=>{const f=+scrub.value;let n=FMAX;for(let i=BEATS.length-1;i>=0;i--)if(BEATS[i].f>f)n=BEATS[i].f;refresh(n);};
-let playing=false;const playBtn=document.getElementById('play');
-playBtn.onclick=()=>{playing=!playing;playBtn.textContent=playing?'⏸ 정지':'▶ 재생';playBtn.classList.toggle('active',playing);};
+beatSel.onchange=e=>{stopPlay();refresh(e.target.value);};
+scrub.oninput=e=>{stopPlay();refresh(e.target.value);};
+document.getElementById('prev').onclick=()=>{stopPlay();const f=+scrub.value;let p=BEATS[0].f;for(const b of BEATS)if(b.f<f-0.5)p=b.f;refresh(p);};
+document.getElementById('next').onclick=()=>{stopPlay();const f=+scrub.value;let n=null;for(const b of BEATS)if(b.f>f+0.5){n=b.f;break;}refresh(n==null?FMAX:n);};
+
+// ---- 다음 비트까지만 재생 ----
+let playing=false, playTarget=FMAX;
+const playBtn=document.getElementById('play');
+function stopPlay(){playing=false;playBtn.textContent='▶ 다음까지';playBtn.classList.remove('active');}
+playBtn.onclick=()=>{
+  if(playing){stopPlay();return;}
+  const cur=+scrub.value; let t=null;
+  for(const b of BEATS){ if(b.f>cur+0.5){ t=b.f; break; } }
+  if(t==null) return;                 // 마지막 비트면 대기
+  playTarget=t; playing=true; playBtn.textContent='⏸ 정지'; playBtn.classList.add('active');
+};
+
 const v3d=document.getElementById('v3d'),vtop=document.getElementById('vtop');
 function setView(top){v3d.classList.toggle('active',!top);vtop.classList.toggle('active',top);
   if(top){cCtl.phi=0.05;cCtl.theta=0;cCtl.radius=16;cCtl.target.set(0,0,-0.6);}
-  else{cCtl.phi=0.95;cCtl.theta=0.5;cCtl.radius=14;cCtl.target.set(0,0.6,-1.0);}camUpdate();}
+  else{cCtl.phi=0.95;cCtl.theta=0.5;cCtl.radius=15;cCtl.target.set(0,0.5,-0.8);}camUpdate();}
 v3d.onclick=()=>setView(false);vtop.onclick=()=>setView(true);
 let labelsOn=true;const tlab=document.getElementById('tlab');
 tlab.onclick=()=>{labelsOn=!labelsOn;tlab.classList.toggle('active',labelsOn);flatLabels.concat(actorLabels).forEach(l=>l.visible=labelsOn);};
@@ -245,15 +240,24 @@ let gridOn=true;const tgrid=document.getElementById('tgrid');
 tgrid.onclick=()=>{gridOn=!gridOn;tgrid.classList.toggle('active',gridOn);gridGroup.visible=gridOn;};
 const tflip=document.getElementById('tflip');
 tflip.onclick=()=>{FLIP*=-1;tflip.classList.toggle('active',FLIP<0);refresh(scrub.value);};
-document.getElementById('collapse').onclick=()=>{document.getElementById('app').classList.toggle('collapsed');setTimeout(resize,60);};
 
-document.getElementById('legend').innerHTML='<div style="color:#cfc6ff"><span class="sw" style="background:#ece7f5"></span>플랫 1~7 (라벨=번호)</div>'+ACT.map(a=>`<div><span class="sw" style="background:#${a.col.toString(16).padStart(6,'0')}"></span>${a.name}</div>`).join('')+'<div style="margin-top:6px"><span class="sw" style="background:#5a4b2e"></span>피아노(DL) · <span class="sw" style="background:#888"></span>스탠드마이크(DC)</div>';
+// 패널 토글 (fixed·최상위 → 모바일 재열림 보장)
+const app=document.getElementById('app'), collapse=document.getElementById('collapse');
+function togglePanel(){const c=app.classList.toggle('collapsed');collapse.textContent=c?'패널 열기':'패널 닫기';setTimeout(resize,80);}
+collapse.addEventListener('click',togglePanel);
+
+document.getElementById('legend').innerHTML=
+  '<div style="color:#cfc6ff"><span class="sw" style="background:#ece7f5"></span>플랫 1~7</div>'+
+  ACT.map(a=>`<div><span class="sw" style="background:#${a.col.toString(16).padStart(6,'0')}"></span>${a.name}</div>`).join('')+
+  '<div style="margin-top:6px"><span class="sw" style="background:#6b6450"></span>큐브 A~D · <span class="sw" style="background:#5a4b2e"></span>피아노 · <span class="sw" style="background:#888"></span>마이크</div>';
 
 function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);cam.aspect=w/(h||1);cam.updateProjectionMatrix();}
 window.addEventListener('resize',resize);
 setView(false);refresh(FMIN);resize();
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);if(playing){const dt=now-last;let f=+scrub.value+dt*0.03;if(f>=FMAX){f=FMAX;playing=false;playBtn.textContent='▶ 재생';playBtn.classList.remove('active');}refresh(f);}last=now;renderer.render(scene,cam);}
+function loop(now){requestAnimationFrame(loop);
+  if(playing){const dt=now-last;let f=+scrub.value+dt*0.05; if(f>=playTarget){f=playTarget;stopPlay();} refresh(f);}
+  last=now; renderer.render(scene,cam);}
 requestAnimationFrame(loop);
 }catch(e){showErr(e.message);console.error(e);}
 </script>
